@@ -175,7 +175,7 @@ CastPilot exposes dedicated enterprise AI endpoints powered by Google Gemini 3.8
 | `POST` | `/api/ai/optimize-ad-breaks` | Analyzes media asset narrative flow and returns optimized SCTE-35 DPI splice cues at natural scene breaks. |
 | `POST` | `/api/ai/generate-subtitles` | Generates multilingual (EN/ES/FR) CEA-708 captions and raw WebVTT files meeting FCC 79.1 compliance. |
 | `POST` | `/api/ai/synthesize-engagement` | Generates real-time news crawler tickers, interactive viewer decision polls, and broadcast trivia. |
-| `POST` | `/api/ai/analyze-metadata` | Enriches MAM assets with synopsis, tags, technical keywords, and FCC/MPAA ratings. |
+| `POST` | `/api/mam/enrich` | Enriches MAM assets with synopsis, tags, technical keywords, and FCC/MPAA ratings. |
 
 ---
 
@@ -212,8 +212,8 @@ node --version
 
 1. **Clone and Navigate**
    ```bash
-   git clone https://github.com/your-username/castpilot.git
-   cd castpilot
+   git clone https://github.com/Jesse-perpC/CastPilot-.git
+   cd CastPilot-
    ```
 
 2. **Install Workspace Dependencies**
@@ -222,13 +222,23 @@ node --version
    ```
 
 3. **Configure Environment Variables**
-   Create a `.env` file in your root folder:
+   Copy `.env.example` to `.env` and fill in your keys:
+   ```bash
+   cp .env.example .env
+   ```
    ```env
    # Google Gemini API key for intelligent metadata analysis
    GEMINI_API_KEY=your_google_gemini_api_key
 
    # Port configuration (CastPilot defaults to 3000)
    PORT=3000
+
+   # YouTube / Google OAuth (required for live sync)
+   GOOGLE_CLIENT_ID=your_client_id.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=your_client_secret
+
+   # Hosting URL (for OAuth callbacks)
+   APP_URL=http://localhost:3000
    ```
 
 4. **Boot Up Development Server**
