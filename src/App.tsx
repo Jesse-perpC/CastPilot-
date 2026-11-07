@@ -26,6 +26,7 @@ import SyndicationManager from './components/SyndicationManager';
 import ChannelSetup from './components/ChannelSetup';
 import LivePlaylistLoader from './components/LivePlaylistLoader';
 import ScriptPrompter from './components/ScriptPrompter';
+import PodcastStudioWorkflow from './components/PodcastStudioWorkflow';
 import EngagementStudio from './components/EngagementStudio';
 import MultiCamNdiIngestion from './components/MultiCamNdiIngestion';
 import ExportHub from './components/ExportHub';
@@ -1015,6 +1016,33 @@ export default function App() {
                 schedules={schedules}
                 channelName={channelName}
                 addToast={(message, type) => triggerToast(message, type)}
+              />
+            )}
+
+            {/* AI Podcast Studio & Workflow Tab (Vozonda & questionjie-max) */}
+            {activeTab === 'podcast' && (
+              <PodcastStudioWorkflow
+                channelName={channelName}
+                addToast={(message, type) => triggerToast(message, type)}
+                onSendToSchedule={(item) => {
+                  const now = new Date();
+                  const startTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                  const newItem: ScheduleItem = {
+                    id: `sch-podcast-${Date.now()}`,
+                    channelName,
+                    startTime,
+                    title: item.title || "AI Podcast Episode",
+                    type: (item.type as any) || 'program',
+                    duration: item.duration || 5,
+                    status: 'queued',
+                    demandScore: 92,
+                    targetAudience: item.targetAudience || "Podcast Audience",
+                    aiRationale: item.aiRationale || "Sovereign podcast episode queued directly from Vozonda & MiMo TTS studio."
+                  };
+                  const updated = [...schedules, newItem];
+                  setSchedules(updated);
+                  saveSchedulesToServer(updated);
+                }}
               />
             )}
 

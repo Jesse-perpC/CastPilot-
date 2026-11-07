@@ -179,3 +179,67 @@ export interface NmosNode {
   st2110Essence: 'ST 2110-20 (Video)' | 'ST 2110-30 (Audio)' | 'ST 2110-40 (Ancillary)';
 }
 
+// ==========================================
+// VOZONDA & PODCAST-WORKFLOW INTEGRATION
+// ==========================================
+
+export interface PodcastSourceDocument {
+  id: string;
+  name: string;
+  type: 'article' | 'pdf' | 'notes' | 'image' | 'web';
+  content: string;
+  wordCount: number;
+  addedAt: string;
+}
+
+export interface PodcastGroundedLine {
+  id: string;
+  speaker: 'host1' | 'host2' | 'narrator';
+  speakerName: string;
+  text: string;
+  emotion: 'curious' | 'excited' | 'analytical' | 'humorous' | 'empathetic' | 'serious';
+  pacingWpm: number;
+  voiceClonePreset: string;
+  sourceDocId?: string;
+  sourceSnippet?: string;
+  durationSec: number;
+}
+
+export interface PodcastComplianceReport {
+  overallSafe: boolean;
+  score: number;
+  standards: {
+    fccTitle47: boolean;
+    ofcomAccuracy: boolean;
+    copyrightFairUse: boolean;
+    advertiserBrandSafe: boolean;
+  };
+  summary: string;
+  flags: Array<{
+    lineId: string;
+    category: 'defamation' | 'copyright' | 'profanity' | 'unsubstantiated_claim' | 'brand_safety';
+    snippet: string;
+    severity: 'low' | 'medium' | 'high';
+    suggestedFix: string;
+  }>;
+}
+
+export interface PodcastEpisodeData {
+  id: string;
+  title: string;
+  topic: string;
+  channelName: string;
+  status: 'draft' | 'researching' | 'scripted' | 'audited' | 'synthesized' | 'published';
+  sourceDocuments: PodcastSourceDocument[];
+  scriptLines: PodcastGroundedLine[];
+  complianceReport?: PodcastComplianceReport;
+  durationSec: number;
+  audioUrl?: string;
+  rssFeedUrl?: string;
+  nostrNoteId?: string;
+  lightningAddress?: string;
+  lightningSplitPct?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+

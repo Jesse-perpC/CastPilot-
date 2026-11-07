@@ -111,6 +111,17 @@ CastPilot bridges the gap between uncompressed IP television standards and flexi
 * **Instant Replay Engine**: 1-click 15-second buffer replay at 0.5x slow motion with on-air replay bug.
 * **Intercom & IFB Talkback Matrix**: Integrated two-way director-to-talent communication channels.
 
+### 11. 🎙️ Sovereign Multi-Voice Podcast Studio (Vozonda & questionjie-max Pipeline)
+* **Vozonda Grounded Citation Engine**: Ingests articles, PDFs, images, and notes into an auditable knowledge base where every generated script turn directly links to its source quotation without hallucination.
+* **Human-in-the-Loop Editorial Control**: Full manual editing of dialogue turns, emotional tags (curious, excited, analytical, humorous), and speech pacing (WPM) prior to audio generation.
+* **questionjie-max 4-Stage Automated Pipeline**:
+  * **Stage 1 (Topic Research / 选题搜索)**: Deep research agent categorizes thematic pillars, data points, and dual-perspective debate angles.
+  * **Stage 2 (Script Writing / 文稿撰写)**: Dual-anchor conversational overview modeled on Google NotebookLM audio dialogues.
+  * **Stage 3 (Compliance Review / 合规审查)**: Automated audit scanning for FCC Title 47 Safe Harbor, OFCOM Due Impartiality, copyright fair-use, and advertiser safety.
+  * **Stage 4 (TTS Synthesis / TTS语音合成)**: Xiaomi MiMo TTS-inspired voice synthesis with zero-shot voice cloning, emotional rhythm matching, and EBU R128 (-24 LUFS) broadcast loudness mastering.
+* **Sovereign Syndication (Vozonda)**: Native Podcasting 2.0 RSS XML feeds, Nostr relay event broadcasting (NIP-23/57), and Lightning keysend value-for-value micropayment splits (e.g. 85/15 creator/infra).
+* **Direct Air Routing**: 1-click injection straight into CastPilot's 24/7 linear playout schedule.
+
 ---
 
 ## 📡 COGNITIVE PROTOCOLS & DATA FLOW

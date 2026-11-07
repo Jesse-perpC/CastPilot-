@@ -14,6 +14,7 @@
    - [4.3 Multi-Camera Studio (NDI, PTZ & Replays)](#43-multi-camera-studio)
      - [4.3.1 Mobile Dual-Camera & Live Interview Studio (Front + Back Cameras)](#431-mobile-dual-camera--live-interview-studio)
    - [4.4 Scriptwriting & Hardware Teleprompter](#44-scriptwriting--hardware-teleprompter)
+     - [4.4.1 AI Podcast Studio (Vozonda & questionjie-max Architecture)](#441-ai-podcast-studio-vozonda--questionjie-max-architecture)
    - [4.5 Audience Graphics, Tickers & Live Polls](#45-audience-graphics-tickers--live-polls)
    - [4.6 Media Asset Manager (MAM & Video Library)](#46-media-asset-manager)
    - [4.7 Broadcast Standards & Sound Level Normalizer](#47-broadcast-standards--sound-level-normalizer)
@@ -208,6 +209,29 @@ The header bar stays at the top of your screen at all times. Here is what every 
    - Shifts the prompter text from white to high-visibility studio yellow on a pure black background. In television studios with bright studio lights, yellow text is much easier on the anchor's eyes and eliminates reading fatigue.
 5. **Adjustable Scroll Speed**:
    - Use the slider or keyboard up/down arrows to control how fast the text scrolls down the screen.
+
+---
+
+### 4.4.1 AI Podcast Studio (Vozonda & questionjie-max Architecture)
+
+**What this is**: A sovereign, self-hosted multi-voice podcast production suite combining the architectures of **Vozonda** (an open-source alternative to Google NotebookLM audio overviews) and **questionjie-max/podcast-workflow** (an automated 4-stage Claude Code / AI skill pipeline with Xiaomi MiMo TTS).
+
+#### The 4-Stage Production Pipeline:
+1. **Stage 1: Topic Research & Fact Synthesis (选题搜索)**:
+   - Enter any topic or question. The research agent searches and structures key pillars, verifiable data points, and dual-perspective debate angles between Host 1 and Host 2. Click *"Adopt as Knowledge Base Source"* to save findings directly into your episode vault.
+2. **Stage 2: Grounded Script Writing (文稿撰写)**:
+   - In accordance with Vozonda's core grounding architecture, every line of generated script cites the exact source document and snippet it was extracted from, eliminating AI hallucinations.
+   - **Human-in-the-Loop Control**: Unlike locked cloud generators, you can read, revise, and edit every turn, tune emotional dynamics (*curious*, *excited*, *analytical*, *humorous*), and adjust speaking rate (WPM) before voicing.
+3. **Stage 3: Legal & Standards Compliance Review (合规审查)**:
+   - Automatically audits the complete episode against FCC Title 47 (Safe Harbor indecency rules), OFCOM Due Impartiality, copyright fair-use citations, and advertiser brand safety.
+4. **Stage 4: Xiaomi MiMo TTS Voice Synthesis (TTS语音合成)**:
+   - Multi-voice conversational rendering with zero-shot voice cloning, emotional cadence matching, and mastering to the EBU R128 (-24 LUFS) broadcast loudness standard.
+
+#### Sovereign Feeds & Value-for-Value (Vozonda Syndication):
+* **Podcasting 2.0 RSS Feed**: Generates standard XML feeds with chapter markers and transcripts compatible with Apple Podcasts, Spotify, and Pocket Casts.
+* **Native Nostr Publishing**: Broadcasts decentralized event notes across Damus and Nostr relays (NIP-23 / NIP-57) enabling listener WebLN sats zapping.
+* **Lightning Value-for-Value Splits**: Direct keysend split matrix (e.g. 85% Host / 15% Infrastructure).
+* **Direct Playout Injection**: 1-click **"Queue to Playout"** button pushes the finalized episode straight into CastPilot's 24/7 master linear broadcast schedule.
 
 ---
 

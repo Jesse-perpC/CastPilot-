@@ -479,6 +479,7 @@ export default function Header({
             { id: 'standards', label: t('navStandards') },
             { id: 'mam', label: t('navMam') },
             { id: 'prompter', label: t('navPrompter') },
+            { id: 'podcast', label: t('navPodcast') },
             { id: 'engagement', label: t('navEngagement') },
             { id: 'multicam', label: t('navMultiCam') },
             { id: 'resources', label: t('navResources') },

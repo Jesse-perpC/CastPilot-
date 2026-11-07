@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import { ContentAsset, ScheduleItem, ResourceAsset, ConflictAlert, AdPerformance, LiveStreamDestination, PublishedVod, PtpSyncState, Smpte2022State, LoudnessComplianceState, AsRunEntry, NmosNode } from "./src/types";
+import { createPodcastWorkflowRouter } from "./src/podcastWorkflowServer";
 
 dotenv.config();
 
@@ -2972,6 +2973,10 @@ app.get("/api/standards/audit", (req, res) => {
   res.json(auditReport);
 });
 
+// ==========================================
+// VOZONDA & PODCAST-WORKFLOW 4-STAGE PIPELINE API
+// ==========================================
+app.use("/api/podcast", createPodcastWorkflowRouter(getGeminiClient));
 
 // ==========================================
 // VITE SETUP & STATIC SERVING
