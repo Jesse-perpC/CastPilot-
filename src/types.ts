@@ -27,10 +27,24 @@ export interface ScheduleItem {
   title: string;
   type: 'program' | 'commercial' | 'promo' | 'filler';
   duration: number; // in minutes
-  status: 'playing' | 'queued' | 'completed' | 'skipped';
+  status: 'playing' | 'queued' | 'completed' | 'skipped' | 'scheduled';
   demandScore: number; // 0 - 100
   targetAudience: string;
   aiRationale: string;
+  category?: string;
+}
+
+/**
+ * Minimal schedule row shape used by playout tiles and canvas previews.
+ * A full ScheduleItem is always accepted where a ScheduleItemLite is expected.
+ */
+export interface ScheduleItemLite {
+  title: string;
+  type: ScheduleItem['type'];
+  duration: number;
+  targetAudience?: string;
+  aiRationale?: string;
+  category?: string;
 }
 
 export interface ResourceAsset {
@@ -60,9 +74,20 @@ export interface ConflictAlert {
   resolved: boolean;
 }
 
+/**
+ * A live engagement alert surfaced on the overlay (e.g. subscriber badge,
+ * VIP message). Sent to /api/engagement/alert by the client.
+ */
+export interface EngagementAlert {
+  type: string;
+  username: string;
+  detail: string;
+  durationMs?: number;
+}
+
 export interface LiveStreamDestination {
   id: string;
-  platform: 'youtube' | 'twitch' | 'facebook' | 'custom';
+  platform: 'youtube' | 'twitch' | 'facebook' | 'website' | 'custom';
   name: string;
   rtmpUrl: string;
   streamKey: string;

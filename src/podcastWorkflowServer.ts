@@ -1,6 +1,12 @@
 import express from "express";
 import { GoogleGenAI } from "@google/genai";
 
+/**
+ * Model used for all podcast-workflow Gemini calls. Override with the
+ * GEMINI_MODEL env var to pin a different model without code changes.
+ */
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+
 export interface SourceDocument {
   id: string;
   name: string;
@@ -292,7 +298,7 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
       `;
 
       const response = await client.models.generateContent({
-        model: "gemini-3.8-flash",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -428,7 +434,7 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
       `;
 
       const response = await client.models.generateContent({
-        model: "gemini-3.8-flash",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -583,7 +589,7 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
       `;
 
       const response = await client.models.generateContent({
-        model: "gemini-3.8-flash",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -671,14 +677,24 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
     const topic = ep ? ep.topic : "Broadcasting & AI";
     const duration = ep ? ep.durationSec : 300;
 
+    // Escape for XML so titles/topics/URLs containing & < > " ' can't
+    // produce an invalid (or injectable) feed document.
+    const escapeXml = (v: unknown) =>
+      String(v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" 
      xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" 
      xmlns:podcast="https://podcastindex.org/namespace/1.0"
      xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
-    <title>${title} - CastPilot Network</title>
-    <link>${baseUrl}</link>
+    <title>${escapeXml(title)} - CastPilot Network</title>
+    <link>${escapeXml(baseUrl)}</link>
     <description>AI-generated multi-voice audio overview grounded in primary research sources, powered by Vozonda and MiMo TTS pipelines.</description>
     <language>en-us</language>
     <itunes:author>CastPilot by Perp Corp Media</itunes:author>
@@ -687,16 +703,16 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
       <itunes:category text="Artificial Intelligence"/>
     </itunes:category>
     <podcast:value type="lightning" method="keysend">
-      <podcast:valueRecipient name="Host" type="node" address="${ep?.lightningAddress || 'castpilot@getalby.com'}" split="${ep?.lightningSplitPct || 80}" />
+      <podcast:valueRecipient name="Host" type="node" address="${escapeXml(ep?.lightningAddress || 'castpilot@getalby.com')}" split="${ep?.lightningSplitPct || 80}" />
       <podcast:valueRecipient name="Platform Infrastructure" type="node" address="infrasplit@getalby.com" split="${100 - (ep?.lightningSplitPct || 80)}" />
     </podcast:value>
     <item>
-      <title>${title}</title>
-      <itunes:title>${title}</itunes:title>
-      <description>Topic: ${topic}. Source-grounded dual-voice discussion.</description>
-      <enclosure url="${ep?.audioUrl || `${baseUrl}/audio/sample.mp3`}" length="3481920" type="audio/mpeg"/>
+      <title>${escapeXml(title)}</title>
+      <itunes:title>${escapeXml(title)}</itunes:title>
+      <description>Topic: ${escapeXml(topic)}. Source-grounded dual-voice discussion.</description>
+      <enclosure url="${escapeXml(ep?.audioUrl || `${baseUrl}/audio/sample.mp3`)}" length="3481920" type="audio/mpeg"/>
       <itunes:duration>${duration}</itunes:duration>
-      <guid isPermaLink="false">${ep?.id || 'ep-1'}</guid>
+      <guid isPermaLink="false">${escapeXml(ep?.id || 'ep-1')}</guid>
       <pubDate>${new Date(ep?.createdAt || Date.now()).toUTCString()}</pubDate>
     </item>
   </channel>

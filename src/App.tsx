@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Radio,
   Server,
@@ -95,10 +95,19 @@ export default function App() {
     }
   });
 
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerToast = (message: string, type: 'success' | 'info' | 'error' = 'info') => {
     setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+    // Reset the dismissal timer so back-to-back toasts don't get cleared
+    // by an earlier one firing early.
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
   };
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Re-seed server with complete dummy broadcast content
   const handleResetDemoData = async () => {

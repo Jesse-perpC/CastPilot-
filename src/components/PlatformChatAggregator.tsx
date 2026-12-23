@@ -99,7 +99,11 @@ export default function PlatformChatAggregator({
       case 'facebook_group':
         return <span className="h-4.5 w-4.5 rounded bg-sky-600/10 text-sky-400 border border-sky-500/20 flex items-center justify-center font-mono text-[9px] font-bold shrink-0" title="Facebook Group / Page">Fg</span>;
       default:
-        return <Globe className="h-3.5 w-3.5 text-emerald-400 shrink-0" title="Website Player Comments" />;
+        return (
+          <span className="shrink-0" title="Website Player Comments">
+            <Globe className="h-3.5 w-3.5 text-emerald-400" />
+          </span>
+        );
     }
   };
 

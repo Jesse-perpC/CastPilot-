@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Play, Pause, SkipForward, Radio, Tv, Database, Volume2, ShieldAlert, BadgeInfo, LayoutGrid, Maximize2, Eye, Monitor, Activity, Zap, VolumeX, CheckCircle2, AlertCircle, RefreshCw, Signal, Sliders, Smartphone } from 'lucide-react';
-import { ScheduleItem } from '../types';
+import { ScheduleItem, ScheduleItemLite } from '../types';
 import MobileDualCamStudio from './multicam/MobileDualCamStudio';
 
 interface PlayoutControllerProps {
@@ -67,8 +67,8 @@ interface MultiViewerTileProps {
   tallyType: 'pgm' | 'pvw' | 'standby' | 'sync' | 'key' | 'scte';
   tallyLabel: string;
   bitrate: string;
-  currentlyPlaying: ScheduleItem;
-  nextQueued: ScheduleItem;
+  currentlyPlaying: ScheduleItemLite;
+  nextQueued: ScheduleItemLite;
   adTriggered: boolean;
   isPlaying: boolean;
   isSoloAudio: boolean;
@@ -386,7 +386,7 @@ export default function PlayoutController({
   const activePgmCameraRef = useRef(activePgmCamera);
   useEffect(() => { activePgmCameraRef.current = activePgmCamera; }, [activePgmCamera]);
 
-  const currentlyPlaying = schedules.find((s) => s.status === 'playing') || {
+  const currentlyPlaying: ScheduleItemLite = schedules.find((s) => s.status === 'playing') || {
     title: "Off-Air / Interstitial Slide",
     type: "filler" as const,
     duration: 10,
@@ -394,7 +394,7 @@ export default function PlayoutController({
     aiRationale: "Static placeholder during off-peak downtime."
   };
 
-  const nextQueued = schedules.filter((s) => s.status === 'queued')[0] || {
+  const nextQueued: ScheduleItemLite = schedules.filter((s) => s.status === 'queued')[0] || {
     title: "Standard Broadcast Promo Fill",
     type: "promo" as const,
     duration: 3
@@ -1355,7 +1355,8 @@ export default function PlayoutController({
         // Draw style highlight block
         ctx.fillStyle = mainColor;
         ctx.beginPath();
-        ctx.roundRect(annX, annY, 260, annH, { tl: 8, bl: 8, tr: 0, br: 0 });
+        // Per-corner radii: [top-left, top-right, bottom-right, bottom-left]
+        ctx.roundRect(annX, annY, 260, annH, [8, 0, 0, 8]);
         ctx.fill();
         
         // Outline

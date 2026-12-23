@@ -3,19 +3,52 @@ import path from "path";
 import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
-import { ContentAsset, ScheduleItem, ResourceAsset, ConflictAlert, AdPerformance, LiveStreamDestination, PublishedVod, PtpSyncState, Smpte2022State, LoudnessComplianceState, AsRunEntry, NmosNode } from "./src/types";
+import { ContentAsset, ScheduleItem, ResourceAsset, ConflictAlert, AdPerformance, LiveStreamDestination, PublishedVod, PtpSyncState, Smpte2022State, LoudnessComplianceState, AsRunEntry, NmosNode, EngagementAlert } from "./src/types";
 import { createPodcastWorkflowRouter } from "./src/podcastWorkflowServer";
 
 dotenv.config();
 
 const app = express();
-app.set("trust proxy", true);
-app.use(express.json());
+// Trust only the first hop (direct reverse proxy / load balancer), not the
+// entire chain — a blanket `trust proxy` lets any upstream client spoof
+// client IPs via X-Forwarded-For.
+app.set("trust proxy", 1);
+// Cap request bodies so oversized payloads can't exhaust memory or be used
+// to DoS the API.
+app.use(express.json({ limit: "2mb" }));
 
 const PORT = Number(process.env.PORT) || 3000;
 
+// ==========================================
+// SECURITY HELPERS
+// ==========================================
+
+/** Escape a value for safe interpolation into an HTML document. */
+function escapeHtml(value: unknown): string {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Serialize a value for safe interpolation inside a <script> block:
+ * JSON-escapes it, then neutralizes any `</script>` breakout sequence.
+ */
+function toSafeJsString(value: unknown): string {
+  return JSON.stringify(String(value)).replace(/</g, "\\u003c");
+}
+
 // Lazy initialization of Gemini API
 let aiClient: GoogleGenAI | null = null;
+
+/**
+ * Model used for all server-side Gemini calls. Override with the
+ * GEMINI_MODEL env var to pin a different model without code changes.
+ */
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 function getGeminiClient(): GoogleGenAI | null {
   if (!aiClient) {
     const key = process.env.GEMINI_API_KEY;
@@ -675,7 +708,7 @@ let liveStreams: LiveStreamDestination[] = [
   },
   {
     id: "stream-website",
-    platform: "website" as any,
+    platform: "website",
     name: "Direct Website Embed (HLS Feed)",
     rtmpUrl: "https://edge-hls.castpilot.live/live/stream.m3u8",
     streamKey: "CP-WEB-7739-EMBED-TOKEN",
@@ -687,7 +720,7 @@ let liveStreams: LiveStreamDestination[] = [
   },
   {
     id: "stream-ott",
-    platform: "website" as any,
+    platform: "custom",
     name: "OTT Distribution (Roku, AppleTV, FireTV)",
     rtmpUrl: "rtmp://ott.castpilot.live/feed/ott-syndicate",
     streamKey: "CP-OTT-MASTER-882-CJS",
@@ -699,7 +732,7 @@ let liveStreams: LiveStreamDestination[] = [
   },
   {
     id: "stream-multicast",
-    platform: "twitch" as any,
+    platform: "twitch",
     name: "Multi-Cast Multiplexer (30+ Social Channels)",
     rtmpUrl: "rtmp://multi.castpilot.live/multiplex/syndicate-all",
     streamKey: "CP-MULTI-30-X-TIKTOK-TROVO",
@@ -1121,17 +1154,20 @@ app.get(["/auth/callback", "/auth/callback/"], async (req, res) => {
   const { code, error } = req.query;
 
   if (error) {
+    // `error` comes from the query string and may contain arbitrary HTML or
+    // script-breaking sequences — always escape before rendering.
+    const safeError = escapeHtml(error);
     return res.send(`
       <html>
         <body style="background:#0b0f19;color:#f1f5f9;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
           <div style="text-align:center;max-width:400px;padding:24px;background:#1e1b4b;border:1px solid #ef4444;border-radius:12px;">
             <h2 style="color:#ef4444;margin-top:0;">Access Denied</h2>
-            <p style="font-size:14px;color:#cbd5e1;">Google returned authentication error: ${error}</p>
+            <p style="font-size:14px;color:#cbd5e1;">Google returned authentication error: ${safeError}</p>
             <button onclick="window.close()" style="margin-top:16px;background:#ef4444;color:white;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-weight:bold;">Close Window</button>
           </div>
           <script>
             if (window.opener) {
-              window.opener.postMessage({ type: 'OAUTH_AUTH_FAILURE', error: "${error}" }, '*');
+              window.opener.postMessage({ type: 'OAUTH_AUTH_FAILURE', error: ${toSafeJsString(error)} }, '*');
             }
           </script>
         </body>
@@ -1202,11 +1238,13 @@ app.get(["/auth/callback", "/auth/callback/"], async (req, res) => {
     `);
   } catch (err: any) {
     console.error("[OAuth Engine] Auth callback exception:", err);
+    // `err.message` can echo content from the external token endpoint, so
+    // escape it before rendering.
     res.status(500).send(`
       <html>
         <body style="background:#0b0f19;color:#ef4444;font-family:sans-serif;padding:30px;">
           <h2>Authentication Error</h2>
-          <p style="color:#cbd5e1;">${err.message}</p>
+          <p style="color:#cbd5e1;">${escapeHtml(err?.message ?? String(err))}</p>
           <button onclick="window.close()" style="background:#475569;color:white;border:none;padding:10px 18px;border-radius:6px;cursor:pointer;">Close Window</button>
         </body>
       </html>
@@ -1355,7 +1393,7 @@ app.post("/api/schedule/generate", async (req, res) => {
 
     console.log("Calling Gemini API for schedule generation...");
     const response = await client.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -1364,10 +1402,13 @@ app.post("/api/schedule/generate", async (req, res) => {
     });
 
     const responseText = response.text || "[]";
-    const parsed = JSON.parse(responseText.trim());
+    const parsed: unknown = JSON.parse(responseText.trim());
+    // Gemini asked for an array of items — if it returns anything else,
+    // fall back to an empty rundown instead of crashing on .map().
+    const itemArray = Array.isArray(parsed) ? parsed : [];
 
     // Convert items into official schedule format
-    const generatedItems = parsed.map((item: any, idx: number) => ({
+    const generatedItems = itemArray.map((item: any, idx: number) => ({
       id: `sch-gen-${Date.now()}-${idx}`,
       channelName,
       startTime: item.startTime,
@@ -1435,10 +1476,17 @@ app.put("/api/mam/assets/:id", (req, res) => {
   }
 
   const existingAsset = mamAssets[assetIndex];
+
+  // Validate the asset type against the ContentAsset union before accepting it.
+  const validAssetTypes: ContentAsset["type"][] = ["program", "commercial", "promo", "filler"];
+  if (type !== undefined && !validAssetTypes.includes(type as ContentAsset["type"])) {
+    return res.status(400).json({ error: `Invalid asset type "${type}". Must be one of: ${validAssetTypes.join(", ")}` });
+  }
+
   const updatedAsset = {
     ...existingAsset,
     title: title !== undefined ? title : existingAsset.title,
-    type: type !== undefined ? (type as any) : existingAsset.type,
+    type: type !== undefined ? type as ContentAsset["type"] : existingAsset.type,
     duration: duration !== undefined ? Number(duration) : existingAsset.duration,
     category: category !== undefined ? category : existingAsset.category,
     description: description !== undefined ? description : existingAsset.description,
@@ -1526,7 +1574,7 @@ app.post("/api/mam/enrich", async (req, res) => {
 
     console.log(`Enriching asset ${asset.title} with Gemini...`);
     const response = await client.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -1623,7 +1671,7 @@ app.post("/api/ai/generate-script", async (req, res) => {
     `;
 
     const response = await client.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -1709,7 +1757,7 @@ app.post("/api/ai/compliance-screen", async (req, res) => {
     `;
 
     const response = await client.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -1788,7 +1836,7 @@ app.post("/api/ai/optimize-ad-breaks", async (req, res) => {
     `;
 
     const response = await client.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -1853,7 +1901,7 @@ app.post("/api/ai/generate-subtitles", async (req, res) => {
     `;
 
     const response = await client.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -1926,7 +1974,7 @@ app.post("/api/ai/harmonize-rundown", async (req, res) => {
     `;
 
     const response = await client.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -2014,7 +2062,7 @@ app.post("/api/ai/synthesize-engagement", async (req, res) => {
     `;
 
     const response = await client.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -2378,15 +2426,27 @@ app.post("/api/syndication/vods/upload", (req, res) => {
 // --- Audience Overlays & Chat State ---
 // ==========================================
 
-let overlaySettings = {
+let overlaySettings: {
+  theme: string;
+  position: string;
+  tickerSpeed: string;
+  showChatBox: boolean;
+  tickerVisible: boolean;
+  tickerText: string;
+  activeAlert: EngagementAlert | null;
+  pinnedMessageId: string | null;
+  urgentAnnouncementActive: boolean;
+  urgentAnnouncementText: string;
+  urgentAnnouncementStyle: string;
+} = {
   theme: "classic", // "classic" | "cyberpunk" | "warm" | "minimalist" | "retro"
   position: "bottom", // "top" | "bottom"
   tickerSpeed: "normal", // "slow" | "normal" | "fast"
   showChatBox: true,
   tickerVisible: true,
   tickerText: "🚨 BREAKING: Dynamic Linear Channel Launch powered by CastPilot Scheduling Engines • Stay Tuned for EcoQuest season premiere 🚨",
-  activeAlert: null as any,
-  pinnedMessageId: null as string | null,
+  activeAlert: null,
+  pinnedMessageId: null,
   urgentAnnouncementActive: false,
   urgentAnnouncementText: "⚠️ ATTENTION VIEWERS: High-priority broadcast warning. Incoming playout segment changes scheduled shortly.",
   urgentAnnouncementStyle: "breaking_news" // "breaking_news" | "urgent_alert" | "technical_bulletin"
@@ -3001,6 +3061,30 @@ async function startServer() {
     });
     console.log("Production static build serving from /dist folder.");
   }
+
+  // 404 for genuinely unknown /api routes. Registered after every API
+  // handler, so only unmatched paths reach it and clients get an honest
+  // JSON 404 instead of the SPA index.html.
+  app.use("/api", (req, res) => {
+    res.status(404).json({ error: `No such API endpoint: ${req.method} ${req.originalUrl}` });
+  });
+
+  // Global error handler — must be the last-registered middleware. Catches
+  // body-parser failures (malformed JSON, 2MB limit), route exceptions and
+  // any downstream errors, returning JSON rather than an HTML stack trace.
+  app.use((err: Error, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const errWithStatus = err as unknown as { status?: number };
+    const status = typeof errWithStatus.status === "number" ? errWithStatus.status : 500;
+    console.error(`[CastPilot Engine] Unhandled request error (${status}):`, err);
+    res.status(status).json({
+      success: false,
+      error: status === 413 ? "Request body too large" : status === 400 ? "Invalid request payload" : "Internal server error",
+    });
+  });
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`[CastPilot Engine] Server listening on http://localhost:${PORT}`);
