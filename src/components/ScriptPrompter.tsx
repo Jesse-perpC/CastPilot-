@@ -188,7 +188,7 @@ export default function ScriptPrompter({ schedules, channelName, addToast }: Scr
       return;
     }
     setIsDraftingAI(true);
-    addToast("Synthesizing broadcast teleprompter script via Gemini 3.8 Flash...", "info");
+    addToast("Synthesizing broadcast teleprompter script via the active AI engine...", "info");
 
     try {
       const response = await fetch('/api/ai/generate-script', {
@@ -375,10 +375,10 @@ export default function ScriptPrompter({ schedules, channelName, addToast }: Scr
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-xs font-bold text-sky-400 flex items-center gap-1.5 uppercase tracking-wider">
                 <Cpu className="h-4 w-4 text-sky-400" />
-                Gemini Anchor Scriptwriter
+                AI Anchor Scriptwriter
               </h3>
               <span className="text-[9px] font-mono bg-sky-500/10 text-sky-400 border border-sky-500/30 px-1.5 py-0.5 rounded">
-                gemini-3.8-flash
+                provider engine
               </span>
             </div>
             <p className="text-[11px] text-slate-400 mb-3.5 leading-normal">

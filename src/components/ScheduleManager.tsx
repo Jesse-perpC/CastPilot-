@@ -67,7 +67,7 @@ export default function ScheduleManager({
       return;
     }
     setIsHarmonizing(true);
-    if (addToast) addToast("Running AI Rundown Doctor diagnostic via Gemini 3.8 Flash...", "info");
+    if (addToast) addToast("Running AI Rundown Doctor diagnostic via the active AI engine...", "info");
 
     try {
       const res = await fetch('/api/ai/harmonize-rundown', {
@@ -713,7 +713,7 @@ ${filteredSchedules.map((item, idx) => `  <programme start="20260808${10 + idx}0
                     AI Rundown Doctor — Lineup Diagnostics
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    Channel: <span className="text-slate-200">{channelName}</span> • Powered by Gemini 3.8 Flash
+                    Channel: <span className="text-slate-200">{channelName}</span> • Powered by the active AI engine
                   </p>
                 </div>
               </div>

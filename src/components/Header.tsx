@@ -484,6 +484,7 @@ export default function Header({
             { id: 'multicam', label: t('navMultiCam') },
             { id: 'resources', label: t('navResources') },
             { id: 'syndication', label: t('navSyndication') },
+            { id: 'ai', label: t('navAI') },
             { id: 'setup', label: t('navSetup') },
             { id: 'export', label: t('navExport') },
             { id: 'manual', label: t('navManual') },

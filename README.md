@@ -174,9 +174,26 @@ CastPilot exposes standard RESTful endpoints for integration into broadcast auto
 
 ---
 
-## 🤖 ADVANCED BROADCAST AI API ENDPOINTS (GEMINI 3.8 FLASH)
+## 🤖 ADVANCED BROADCAST AI SUITE (PROVIDER-AGNOSTIC ENGINE)
 
-CastPilot exposes dedicated enterprise AI endpoints powered by Google Gemini 3.8 Flash for real-time editorial, compliance, and playout intelligence:
+CastPilot's AI features — scheduling, teleprompter, compliance, ad-breaks,
+subtitles, engagement synthesis, and the podcast studio — all run through a
+single provider-agnostic gateway. It works out of the box with built-in mock
+engines, and connects to any of the following real providers:
+
+| Provider | What you need | Env vars |
+|---|---|---|
+| **Google Gemini** (default) | A Gemini API key | `GEMINI_API_KEY` (+ optional `GEMINI_MODEL`) |
+| **OpenAI / compatible** | An API key (OpenAI, Groq, OpenRouter, …) | `OPENAI_API_KEY` or `AI_API_KEY` (+ optional `OPENAI_MODEL`) |
+| **Custom endpoint** | Any OpenAI-compatible `/chat/completions` server — Ollama, LM Studio, vLLM, local models | `AI_BASE_URL` (key optional for local servers) |
+
+Configure at runtime from the **AI Engine** settings tab in the app (stored
+in memory only, never on disk), via env vars, or through the API:
+
+* `GET /api/ai/status` — active provider, model, masked key, and provider availability
+* `POST /api/ai/config` — set runtime overrides `{ provider, model, apiKey, baseUrl }`
+* `DELETE /api/ai/config` — clear runtime overrides (env settings apply)
+* `POST /api/ai/test` — ping the active engine and report latency
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -238,8 +255,12 @@ node --version
    cp .env.example .env
    ```
    ```env
-   # Google Gemini API key for intelligent metadata analysis
+   # Google Gemini API key (default provider) — or use any other engine
    GEMINI_API_KEY=your_google_gemini_api_key
+
+   # Provider-agnostic alternatives (see the AI suite section above):
+   # AI_PROVIDER=openai  +  OPENAI_API_KEY=your_key  (+ optional OPENAI_MODEL)
+   # AI_PROVIDER=custom  +  AI_BASE_URL=http://localhost:11434/v1  (Ollama, LM Studio, vLLM, ...)
 
    # Port configuration (CastPilot defaults to 3000)
    PORT=3000

@@ -38,6 +38,7 @@ import BroadcastStandardsSuite from './components/BroadcastStandardsSuite';
 import StudioHotkeysModal from './components/StudioHotkeysModal';
 import ChannelPresetsModal from './components/ChannelPresetsModal';
 import InteractiveBroadcastTour from './components/InteractiveBroadcastTour';
+import AiEngineSettings from './components/AiEngineSettings';
 import { ScheduleItem, ContentAsset, ResourceAsset, ConflictAlert, AdPerformance } from './types';
 import { useLanguage } from './i18n';
 import { useTheme } from './ThemeContext';
@@ -1116,6 +1117,13 @@ export default function App() {
                 setActiveTab={setActiveTab}
                 addToast={(message, type) => triggerToast(message, type)}
                 onOpenHotkeys={() => setIsHotkeysOpen(true)}
+              />
+            )}
+
+            {/* AI Engine / Provider Settings Tab */}
+            {activeTab === 'ai' && (
+              <AiEngineSettings
+                addToast={(message, type) => triggerToast(message, type)}
               />
             )}
           </>

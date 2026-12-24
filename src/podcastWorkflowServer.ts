@@ -1,11 +1,12 @@
 import express from "express";
-import { GoogleGenAI } from "@google/genai";
+import type { AIEngine } from "./aiService";
 
 /**
- * Model used for all podcast-workflow Gemini calls. Override with the
- * GEMINI_MODEL env var to pin a different model without code changes.
+ * The AI engine the podcast workflow talks to. Any provider-agnostic
+ * implementation satisfies this (see ./aiService for the built-in one that
+ * supports Gemini, OpenAI-compatible and custom endpoints).
  */
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+export type { AIEngine };
 
 export interface SourceDocument {
   id: string;
@@ -67,7 +68,7 @@ export interface PodcastEpisode {
   updatedAt: string;
 }
 
-export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI | null) {
+export function createPodcastWorkflowRouter(engine: AIEngine) {
   const router = express.Router();
 
   // In-memory episodes store
@@ -240,8 +241,7 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
     const { topic, channelName = "CastPilot Radio", depth = "standard" } = req.body;
     if (!topic) return res.status(400).json({ error: "Missing topic for research" });
 
-    const client = getGeminiClient();
-    if (!client) {
+    if (!engine.isConfigured()) {
       // High-quality local research fallback
       return res.json({
         success: true,
@@ -297,21 +297,14 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
         }
       `;
 
-      const response = await client.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          temperature: 0.4
-        }
-      });
+      const response = await engine.generate({ prompt, json: true, temperature: 0.4 });
 
       const parsed = JSON.parse(response.text || "{}");
       res.json({
         success: true,
         topic,
         research: parsed,
-        source: "gemini-api"
+        source: response.provider
       });
     } catch (err: any) {
       console.error("Podcast research error:", err);
@@ -332,9 +325,7 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
     } = req.body;
 
     const sourcesAggregated = ep.sourceDocuments.map(d => `--- SOURCE: ${d.name} (ID: ${d.id}) ---\n${d.content}`).join("\n\n");
-    const client = getGeminiClient();
-
-    if (!client || !sourcesAggregated.trim()) {
+    if (!engine.isConfigured() || !sourcesAggregated.trim()) {
       // Local fallback grounded dialogue
       const fallbackLines: GroundedLine[] = [
         {
@@ -433,14 +424,7 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
         }
       `;
 
-      const response = await client.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          temperature: 0.7
-        }
-      });
+      const response = await engine.generate({ prompt, json: true, temperature: 0.7 });
 
       const parsed = JSON.parse(response.text || "{}");
       const generatedLines: GroundedLine[] = (parsed.scriptLines || []).map((l: any, idx: number) => ({
@@ -462,7 +446,7 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
       ep.durationSec = generatedLines.reduce((acc, l) => acc + l.durationSec, 0);
       ep.updatedAt = new Date().toISOString();
 
-      res.json({ success: true, episode: ep, source: "gemini-api" });
+      res.json({ success: true, episode: ep, source: response.provider });
     } catch (err: any) {
       console.error("Grounded script generation error:", err);
       res.status(500).json({ error: "Failed to generate grounded script", message: err.message });
@@ -528,10 +512,9 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
     const ep = episodes.find(e => e.id === req.params.id);
     if (!ep) return res.status(404).json({ error: "Episode not found" });
 
-    const client = getGeminiClient();
     const fullScript = ep.scriptLines.map((l, i) => `[Turn ${i + 1} - ${l.speakerName}]: ${l.text}`).join("\n\n");
 
-    if (!client) {
+    if (!engine.isConfigured()) {
       ep.complianceReport = {
         overallSafe: true,
         score: 96,
@@ -588,14 +571,7 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
         }
       `;
 
-      const response = await client.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          temperature: 0.2
-        }
-      });
+      const response = await engine.generate({ prompt, json: true, temperature: 0.2 });
 
       const parsed = JSON.parse(response.text || "{}");
       const report: ComplianceAuditReport = {
@@ -615,7 +591,7 @@ export function createPodcastWorkflowRouter(getGeminiClient: () => GoogleGenAI |
       ep.status = "audited";
       ep.updatedAt = new Date().toISOString();
 
-      res.json({ success: true, episode: ep, report, source: "gemini-api" });
+      res.json({ success: true, episode: ep, report, source: response.provider });
     } catch (err: any) {
       console.error("Compliance review error:", err);
       res.status(500).json({ error: "Failed to audit compliance", message: err.message });

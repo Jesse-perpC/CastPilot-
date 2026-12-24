@@ -2,9 +2,10 @@ import express from "express";
 import path from "path";
 import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
-import { GoogleGenAI } from "@google/genai";
 import { ContentAsset, ScheduleItem, ResourceAsset, ConflictAlert, AdPerformance, LiveStreamDestination, PublishedVod, PtpSyncState, Smpte2022State, LoudnessComplianceState, AsRunEntry, NmosNode, EngagementAlert } from "./src/types";
 import { createPodcastWorkflowRouter } from "./src/podcastWorkflowServer";
+import * as ai from "./src/aiService";
+import type { AIEngine } from "./src/aiService";
 
 dotenv.config();
 
@@ -41,37 +42,14 @@ function toSafeJsString(value: unknown): string {
   return JSON.stringify(String(value)).replace(/</g, "\\u003c");
 }
 
-// Lazy initialization of Gemini API
-let aiClient: GoogleGenAI | null = null;
-
-/**
- * Model used for all server-side Gemini calls. Override with the
- * GEMINI_MODEL env var to pin a different model without code changes.
- */
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-function getGeminiClient(): GoogleGenAI | null {
-  if (!aiClient) {
-    const key = process.env.GEMINI_API_KEY;
-    if (!key) {
-      console.warn("WARNING: GEMINI_API_KEY is not defined. Fallback mock data will be used.");
-      return null;
-    }
-    try {
-      aiClient = new GoogleGenAI({
-        apiKey: key,
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          }
-        }
-      });
-      console.log("Gemini client successfully initialized.");
-    } catch (err) {
-      console.error("Failed to initialize GoogleGenAI client:", err);
-    }
-  }
-  return aiClient;
-}
+// Provider-agnostic AI engine. Backed by src/aiService (Gemini,
+// OpenAI-compatible, or custom endpoints). Configure via the in-app AI
+// Settings panel, /api/ai/config, or environment variables. When nothing
+// is configured the app falls back to its built-in mock engines.
+const AI_ENGINE: AIEngine = {
+  generate: ai.generate,
+  isConfigured: ai.isConfigured,
+};
 
 // ==========================================
 // IN-MEMORY STORAGE (PERSISTENT PER SESSION WITH EXPANDED DUMMY BROADCAST DATA)
@@ -1295,11 +1273,9 @@ app.post("/api/schedule/generate", async (req, res) => {
   
   const instruction = customInstruction || "Create a balanced broadcast schedule with exciting programs, commercial spots, and promotions.";
   
-  const client = getGeminiClient();
-  
-  if (!client) {
-    // Return high-fidelity simulated response if no API key is provided
-    console.log("No Gemini API key. Generating high-quality mock schedule.");
+  if (!ai.isConfigured()) {
+    // Return high-fidelity simulated response if no AI engine is configured
+    console.log("No AI engine configured. Generating high-quality mock schedule.");
     const mockCreated = [];
     const baseHour = 10; // Start at 10:00 AM
     for (let i = 0; i < blocks; i++) {
@@ -1391,15 +1367,8 @@ app.post("/api/schedule/generate", async (req, res) => {
       - "Neon Rhythm: Cyber Beats Live" (program)
     `;
 
-    console.log("Calling Gemini API for schedule generation...");
-    const response = await client.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.7,
-      }
-    });
+    console.log("Calling AI engine for schedule generation...");
+    const response = await ai.generate({ prompt, json: true, temperature: 0.7 });
 
     const responseText = response.text || "[]";
     const parsed: unknown = JSON.parse(responseText.trim());
@@ -1424,9 +1393,9 @@ app.post("/api/schedule/generate", async (req, res) => {
     // Update in-memory storage: clear existing items for this channel, insert new ones
     schedules = [...schedules.filter(s => s.channelName !== channelName), ...generatedItems];
 
-    res.json({ success: true, schedules: generatedItems, source: "gemini-api" });
+    res.json({ success: true, schedules: generatedItems, source: response.provider });
   } catch (error: any) {
-    console.error("Gemini schedule generation error:", error);
+    console.error("AI schedule generation error:", error);
     res.status(500).json({ error: "Failed to generate schedule with AI", message: error.message });
   }
 });
@@ -1524,11 +1493,10 @@ app.post("/api/mam/enrich", async (req, res) => {
   }
 
   const asset = mamAssets[assetIndex];
-  const client = getGeminiClient();
 
-  if (!client) {
+  if (!ai.isConfigured()) {
     // Simulated enrichment
-    console.log("No Gemini API key. Running simulated AI enrichment.");
+    console.log("No AI engine configured. Running simulated AI enrichment.");
     const simulatedEnriched = {
       ...asset,
       tags: ["ai-enriched", "cinematic", "curated", asset.category.toLowerCase().replace(/[^a-z]/g, "")],
@@ -1572,15 +1540,8 @@ app.post("/api/mam/enrich", async (req, res) => {
       }
     `;
 
-    console.log(`Enriching asset ${asset.title} with Gemini...`);
-    const response = await client.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.4,
-      }
-    });
+    console.log(`Enriching asset ${asset.title} with AI engine...`);
+    const response = await ai.generate({ prompt, json: true, temperature: 0.4 });
 
     const responseText = response.text || "{}";
     const data = JSON.parse(responseText.trim());
@@ -1588,11 +1549,11 @@ app.post("/api/mam/enrich", async (req, res) => {
     const enriched = {
       ...asset,
       description: data.description || asset.description,
-      tags: data.tags || ["enriched"],
+      tags: Array.isArray(data.tags) ? data.tags : ["enriched"],
       safetyRating: data.safetyRating || "G",
       loudnessDb: typeof data.loudnessDb === "number" ? data.loudnessDb : -24.0,
       optimalSlot: data.optimalSlot || "General rotation",
-      adMarkers: data.adMarkers || [],
+      adMarkers: Array.isArray(data.adMarkers) ? data.adMarkers : [],
       isQCed: true
     };
 
@@ -1622,6 +1583,51 @@ app.post("/api/mam/enrich", async (req, res) => {
 // ADVANCED BROADCAST AI SUITE ENDPOINTS
 // ==========================================
 
+// 0. AI Engine / Provider configuration (provider-agnostic gateway)
+app.get("/api/ai/status", (req, res) => {
+  res.json({ ...ai.getStatus(), providers: ai.listProviders() });
+});
+
+app.post("/api/ai/config", (req, res) => {
+  const { provider, model, apiKey, baseUrl } = req.body;
+  const validProviders = ["gemini", "openai", "custom"];
+  if (provider !== undefined && !validProviders.includes(provider)) {
+    return res.status(400).json({ error: `provider must be one of: ${validProviders.join(", ")}` });
+  }
+  if (baseUrl !== undefined && !/^(https?:\/\/)?[a-z0-9.-]+/i.test(String(baseUrl))) {
+    return res.status(400).json({ error: "baseUrl is not a valid URL" });
+  }
+  ai.setRuntimeConfig({
+    ...(provider !== undefined ? { provider } : {}),
+    ...(model !== undefined ? { model } : {}),
+    ...(apiKey !== undefined ? { apiKey: apiKey === "" ? undefined : apiKey } : {}),
+    ...(baseUrl !== undefined ? { baseUrl: baseUrl === "" ? undefined : baseUrl } : {}),
+  });
+  console.log("AI engine runtime config updated.");
+  res.json({ success: true, status: ai.getStatus() });
+});
+
+app.delete("/api/ai/config", (req, res) => {
+  ai.clearRuntimeConfig();
+  res.json({ success: true, status: ai.getStatus() });
+});
+
+app.post("/api/ai/test", async (req, res) => {
+  try {
+    const result = await ai.testConnection();
+    res.json({
+      success: true,
+      ok: /pong/i.test(result.text),
+      provider: result.provider,
+      model: result.model,
+      latencyMs: result.latencyMs,
+      preview: result.text.slice(0, 120),
+    });
+  } catch (error: any) {
+    res.status(502).json({ success: false, error: error.message });
+  }
+});
+
 // 1. AI Broadcast Teleprompter & Anchor Script Studio
 app.post("/api/ai/generate-script", async (req, res) => {
   const { topic, genre, vibe, targetDurationSec = 45, channelName = "FAST Entertainment", hostName = "Jesse Lepota", instructions } = req.body;
@@ -1629,8 +1635,7 @@ app.post("/api/ai/generate-script", async (req, res) => {
     return res.status(400).json({ error: "Missing topic for script generation" });
   }
 
-  const client = getGeminiClient();
-  if (!client) {
+  if (!ai.isConfigured()) {
     const mockWordCount = Math.round((targetDurationSec || 45) * 2.3);
     const mockScript = `[CAMERA 1 - HOST CLOSEUP]\n\n"Good evening and welcome back to ${channelName}. I'm your host, ${hostName}.\n\nTonight, we are zeroing in on a story that is captivating audiences worldwide: ${topic}. [PAUSE - GRAPHIC INSERT OVERLAY]\n\nOver the course of the next hour, our investigative correspondents and industry analysts break down the unprecedented developments, what it means for the wider ecosystem, and what we can anticipate next.\n\n[TRANSITION TO B-ROLL]\n\nStay with us as we unpack ${topic}—only on ${channelName}."`;
 
@@ -1670,14 +1675,7 @@ app.post("/api/ai/generate-script", async (req, res) => {
       }
     `;
 
-    const response = await client.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.7,
-      }
-    });
+    const response = await ai.generate({ prompt, json: true, temperature: 0.7 });
 
     const parsed = JSON.parse(response.text || "{}");
     return res.json({
@@ -1688,11 +1686,11 @@ app.post("/api/ai/generate-script", async (req, res) => {
       estimatedDurationSec: parsed.estimatedDurationSec || targetDurationSec,
       estimatedWords: parsed.estimatedWords || Math.round(targetDurationSec * 2.2),
       suggestedPrompterSpeed: parsed.suggestedPrompterSpeed || 3,
-      keyTakeaways: parsed.keyTakeaways || [],
-      source: "gemini-api"
+      keyTakeaways: Array.isArray(parsed.keyTakeaways) ? parsed.keyTakeaways : [],
+      source: response.provider
     });
   } catch (error: any) {
-    console.error("Gemini script generation error:", error);
+    console.error("AI script generation error:", error);
     res.status(500).json({ error: "Failed to generate script", message: error.message });
   }
 });
@@ -1704,8 +1702,7 @@ app.post("/api/ai/compliance-screen", async (req, res) => {
     return res.status(400).json({ error: "Missing contentText for compliance screening" });
   }
 
-  const client = getGeminiClient();
-  if (!client) {
+  if (!ai.isConfigured()) {
     return res.json({
       success: true,
       rating: "TV-PG",
@@ -1756,28 +1753,21 @@ app.post("/api/ai/compliance-screen", async (req, res) => {
       }
     `;
 
-    const response = await client.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.2,
-      }
-    });
+    const response = await ai.generate({ prompt, json: true, temperature: 0.2 });
 
     const parsed = JSON.parse(response.text || "{}");
     return res.json({
       success: true,
       rating: parsed.rating || "TV-PG",
-      subRatings: parsed.subRatings || [],
+      subRatings: Array.isArray(parsed.subRatings) ? parsed.subRatings : [],
       safeForAir: parsed.safeForAir !== undefined ? parsed.safeForAir : true,
       fccSafeHarborRequired: parsed.fccSafeHarborRequired || false,
       summary: parsed.summary || "Passed standards screening.",
-      flags: parsed.flags || [],
-      source: "gemini-api"
+      flags: Array.isArray(parsed.flags) ? parsed.flags : [],
+      source: response.provider
     });
   } catch (error: any) {
-    console.error("Gemini compliance screening error:", error);
+    console.error("AI compliance screening error:", error);
     res.status(500).json({ error: "Failed to screen content", message: error.message });
   }
 });
@@ -1786,8 +1776,7 @@ app.post("/api/ai/compliance-screen", async (req, res) => {
 app.post("/api/ai/optimize-ad-breaks", async (req, res) => {
   const { assetTitle, durationMinutes = 30, category = "General", description = "" } = req.body;
   
-  const client = getGeminiClient();
-  if (!client) {
+  if (!ai.isConfigured()) {
     const breaks = [];
     if (durationMinutes >= 30) {
       breaks.push({ timecode: "00:10:00", rationale: "Act I resolution & narrative pause", energyLevel: "Low dialogue", breakDurationSec: 120 });
@@ -1835,25 +1824,18 @@ app.post("/api/ai/optimize-ad-breaks", async (req, res) => {
       }
     `;
 
-    const response = await client.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.3,
-      }
-    });
+    const response = await ai.generate({ prompt, json: true, temperature: 0.3 });
 
     const parsed = JSON.parse(response.text || "{}");
     return res.json({
       success: true,
-      recommendedCuePoints: parsed.recommendedCuePoints || [],
+      recommendedCuePoints: Array.isArray(parsed.recommendedCuePoints) ? parsed.recommendedCuePoints : [],
       totalAdMinutes: parsed.totalAdMinutes || 4,
       adLoadPercentage: parsed.adLoadPercentage || "13%",
-      source: "gemini-api"
+      source: response.provider
     });
   } catch (error: any) {
-    console.error("Gemini ad-break optimization error:", error);
+    console.error("AI ad-break optimization error:", error);
     res.status(500).json({ error: "Failed to optimize ad breaks", message: error.message });
   }
 });
@@ -1862,8 +1844,7 @@ app.post("/api/ai/optimize-ad-breaks", async (req, res) => {
 app.post("/api/ai/generate-subtitles", async (req, res) => {
   const { title, description = "", scriptText = "", targetLanguages = ["en", "es", "fr"] } = req.body;
   
-  const client = getGeminiClient();
-  if (!client) {
+  if (!ai.isConfigured()) {
     const defaultEn = `WEBVTT\n\n1\n00:00:01.000 --> 00:00:04.500\nWelcome to ${title}.\n\n2\n00:00:05.000 --> 00:00:09.200\nToday we explore fascinating perspectives and live reporting.\n\n3\n00:00:09.800 --> 00:00:14.000\nStay tuned as our broadcast unfolds on CastPilot Network.`;
     const defaultEs = `WEBVTT\n\n1\n00:00:01.000 --> 00:00:04.500\nBienvenidos a ${title}.\n\n2\n00:00:05.000 --> 00:00:09.200\nHoy exploramos fascinantes perspectivas y reportajes en vivo.\n\n3\n00:00:09.800 --> 00:00:14.000\nSintonice mientras nuestra transmisión continúa en CastPilot.`;
     const defaultFr = `WEBVTT\n\n1\n00:00:01.000 --> 00:00:04.500\nBienvenue dans ${title}.\n\n2\n00:00:05.000 --> 00:00:09.200\nAujourd'hui, nous explorons des perspectives fascinantes.\n\n3\n00:00:09.800 --> 00:00:14.000\nRestez à l'écoute sur le réseau CastPilot.`;
@@ -1900,25 +1881,18 @@ app.post("/api/ai/generate-subtitles", async (req, res) => {
       }
     `;
 
-    const response = await client.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.3,
-      }
-    });
+    const response = await ai.generate({ prompt, json: true, temperature: 0.3 });
 
     const parsed = JSON.parse(response.text || "{}");
     return res.json({
       success: true,
       vttEnglish: parsed.vttEnglish || "WEBVTT",
-      translations: parsed.translations || {},
+      translations: parsed.translations && typeof parsed.translations === "object" ? parsed.translations : {},
       cueCount: parsed.cueCount || 4,
-      source: "gemini-api"
+      source: response.provider
     });
   } catch (error: any) {
-    console.error("Gemini subtitle generation error:", error);
+    console.error("AI subtitle generation error:", error);
     res.status(500).json({ error: "Failed to generate subtitles", message: error.message });
   }
 });
@@ -1928,8 +1902,7 @@ app.post("/api/ai/harmonize-rundown", async (req, res) => {
   const { channelName = "FAST Entertainment", currentSchedules } = req.body;
   const items: ScheduleItem[] = currentSchedules || schedules.filter(s => s.channelName === channelName);
 
-  const client = getGeminiClient();
-  if (!client) {
+  if (!ai.isConfigured()) {
     return res.json({
       success: true,
       overallHealthScore: 94,
@@ -1973,25 +1946,18 @@ app.post("/api/ai/harmonize-rundown", async (req, res) => {
       }
     `;
 
-    const response = await client.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.3,
-      }
-    });
+    const response = await ai.generate({ prompt, json: true, temperature: 0.3 });
 
     const parsed = JSON.parse(response.text || "{}");
     return res.json({
       success: true,
       overallHealthScore: parsed.overallHealthScore || 92,
-      diagnostics: parsed.diagnostics || [],
-      tacticalRecommendations: parsed.tacticalRecommendations || [],
-      source: "gemini-api"
+      diagnostics: Array.isArray(parsed.diagnostics) ? parsed.diagnostics : [],
+      tacticalRecommendations: Array.isArray(parsed.tacticalRecommendations) ? parsed.tacticalRecommendations : [],
+      source: response.provider
     });
   } catch (error: any) {
-    console.error("Gemini schedule doctor error:", error);
+    console.error("AI schedule doctor error:", error);
     res.status(500).json({ error: "Failed to harmonize rundown", message: error.message });
   }
 });
@@ -2003,8 +1969,7 @@ app.post("/api/ai/synthesize-engagement", async (req, res) => {
     return res.status(400).json({ error: "Missing topic" });
   }
 
-  const client = getGeminiClient();
-  if (!client) {
+  if (!ai.isConfigured()) {
     return res.json({
       success: true,
       tickers: [
@@ -2061,25 +2026,18 @@ app.post("/api/ai/synthesize-engagement", async (req, res) => {
       }
     `;
 
-    const response = await client.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.6,
-      }
-    });
+    const response = await ai.generate({ prompt, json: true, temperature: 0.6 });
 
     const parsed = JSON.parse(response.text || "{}");
     return res.json({
       success: true,
-      tickers: parsed.tickers || [],
+      tickers: Array.isArray(parsed.tickers) ? parsed.tickers : [],
       poll: parsed.poll || { question: `Opinions on ${topic}?`, options: [] },
       bannerAlert: parsed.bannerAlert || { headline: topic.toUpperCase(), subtext: "Live updates", level: "normal" },
-      source: "gemini-api"
+      source: response.provider
     });
   } catch (error: any) {
-    console.error("Gemini engagement synthesis error:", error);
+    console.error("AI engagement synthesis error:", error);
     res.status(500).json({ error: "Failed to synthesize engagement assets", message: error.message });
   }
 });
@@ -3036,7 +2994,7 @@ app.get("/api/standards/audit", (req, res) => {
 // ==========================================
 // VOZONDA & PODCAST-WORKFLOW 4-STAGE PIPELINE API
 // ==========================================
-app.use("/api/podcast", createPodcastWorkflowRouter(getGeminiClient));
+app.use("/api/podcast", createPodcastWorkflowRouter(AI_ENGINE));
 
 // ==========================================
 // VITE SETUP & STATIC SERVING

@@ -537,13 +537,13 @@ export default function UserManual({ setActiveTab, addToast, onOpenHotkeys }: Us
     {
       id: 'gemini-ai-features-guide',
       category: 'ai',
-      title: '🤖 Gemini 3.8 Flash AI Suite: Your Digital Co-Producer',
-      description: 'A complete overview of all 7 specialized broadcast AI capabilities built into CastPilot.',
+      title: '🤖 AI Engine Suite: Your Digital Co-Producer',
+      description: 'A complete overview of all 7 specialized broadcast AI capabilities built into CastPilot — any provider (Gemini, OpenAI-compatible, or custom endpoints).',
       icon: <Cpu className="h-5 w-5 text-purple-400" />,
       content: (
         <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
           <p>
-            CastPilot features dedicated broadcast intelligence endpoints powered by Google Gemini 3.8 Flash to automate editorial, legal, and operational workflows:
+            CastPilot features dedicated broadcast intelligence endpoints powered by a provider-agnostic AI engine (Google Gemini by default, any OpenAI-compatible API, or your own custom endpoint — configure it in the "AI Engine" settings tab) to automate editorial, legal, and operational workflows:
           </p>
 
           <div className="space-y-2.5">
@@ -1175,7 +1175,7 @@ export default function UserManual({ setActiveTab, addToast, onOpenHotkeys }: Us
               { id: 'beginner', label: '🌱 Beginner Quick Start (Start Here!)', icon: Sparkles },
               { id: 'playout', label: '📺 Playout & Multi-Cam Studio', icon: Radio },
               { id: 'scheduling', label: '🗓️ TV Scheduling & Rundowns', icon: Layers },
-              { id: 'ai', label: '🤖 Gemini 3.8 Flash AI Suite', icon: Cpu },
+              { id: 'ai', label: '🤖 AI Engine Suite', icon: Cpu },
               { id: 'standards', label: '🛡️ Standards & Sound Normalizer', icon: ShieldCheck },
               { id: 'glossary', label: '📖 Plain-English Glossary', icon: Award },
               { id: 'faq', label: '❓ FAQ & Emergency Response', icon: HelpCircle }

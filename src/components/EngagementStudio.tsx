@@ -154,7 +154,7 @@ export default function EngagementStudio({ channelName, addToast }: EngagementSt
 
   const handleSynthesizeEngagement = async (type: 'poll' | 'ticker' | 'trivia') => {
     setIsSynthesizing(true);
-    if (addToast) addToast(`Synthesizing broadcast ${type} via Gemini 3.8 Flash...`, 'info');
+    if (addToast) addToast(`Synthesizing broadcast ${type} via the active AI engine...`, 'info');
 
     try {
       const res = await fetch('/api/ai/synthesize-engagement', {

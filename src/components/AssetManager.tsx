@@ -92,7 +92,7 @@ export default function AssetManager({
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
   const [showDeleteConfirmId, setShowDeleteConfirmId] = useState<string | null>(null);
 
-  // AI Auto-Sort & Gemini Grouping States
+  // AI Auto-Sort & Semantic Grouping States
   const [groupBy, setGroupBy] = useState<'none' | 'genre' | 'mood' | 'format' | 'aiCluster'>('none');
   const [isAutoSorting, setIsAutoSorting] = useState<boolean>(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -138,7 +138,7 @@ export default function AssetManager({
   const handleOptimizeAdBreaks = async () => {
     if (!editTitle) return;
     setIsOptimizingAds(true);
-    if (addToast) addToast("Running AI SCTE-35 DPI optimization via Gemini 3.8 Flash...", "info");
+    if (addToast) addToast("Running AI SCTE-35 DPI optimization via the active AI engine...", "info");
 
     try {
       const res = await fetch('/api/ai/optimize-ad-breaks', {
@@ -173,7 +173,7 @@ export default function AssetManager({
   const handleGenerateSubtitles = async () => {
     if (!editTitle) return;
     setIsGeneratingSubtitles(true);
-    if (addToast) addToast("Generating CEA-708 / WebVTT captions via Gemini 3.8 Flash...", "info");
+    if (addToast) addToast("Generating CEA-708 / WebVTT captions via the active AI engine...", "info");
 
     try {
       const res = await fetch('/api/ai/generate-subtitles', {
@@ -493,11 +493,11 @@ export default function AssetManager({
     return 0;
   });
 
-  // Function to trigger Gemini AI Auto-Sort pass across all library assets
+  // Function to trigger AI Auto-Sort pass across all library assets
   const handleAIAutoSort = async () => {
     setIsAutoSorting(true);
     if (addToast) {
-      addToast("Gemini AI analyzing media catalog metadata, tone, and format profiles...", "info");
+      addToast("AI engine analyzing media catalog metadata, tone, and format profiles...", "info");
     }
 
     await new Promise((resolve) => setTimeout(resolve, 900));
@@ -548,7 +548,7 @@ export default function AssetManager({
     setGroupBy('aiCluster');
     setIsAutoSorting(false);
     if (addToast) {
-      addToast("AI Auto-Sort complete! Library catalog grouped into intelligent Gemini semantic clusters.", "success");
+      addToast("AI Auto-Sort complete! Library catalog grouped into intelligent semantic clusters.", "success");
     }
   };
 
@@ -698,7 +698,7 @@ export default function AssetManager({
                   onClick={handleAIAutoSort}
                   disabled={isAutoSorting}
                   className="ml-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-indigo-600/20 transition disabled:opacity-50 shrink-0"
-                  title="Trigger Gemini AI pass to analyze & auto-sort media into smart clusters"
+                  title="Trigger AI pass to analyze & auto-sort media into smart clusters"
                 >
                   {isAutoSorting ? (
                     <>
@@ -841,7 +841,7 @@ export default function AssetManager({
                       className="bg-slate-950 border border-slate-800 rounded-lg py-2 px-2.5 text-xs text-sky-400 font-semibold focus:outline-none focus:border-sky-500 w-full"
                     >
                       <option value="none">Flat View (No Grouping)</option>
-                      <option value="aiCluster">✨ Gemini AI Clusters</option>
+                      <option value="aiCluster">✨ AI Semantic Clusters</option>
                       <option value="genre">🎬 Genre Category</option>
                       <option value="mood">🎭 Emotional Mood</option>
                       <option value="format">📻 Format / Asset Type</option>
@@ -1506,7 +1506,7 @@ export default function AssetManager({
                       onClick={handleGenerateSubtitles}
                       disabled={isGeneratingSubtitles}
                       className="px-2 py-0.5 rounded bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-mono flex items-center gap-1 transition disabled:opacity-50"
-                      title="Generate multi-language CEA-708 captions via Gemini 3.8 Flash"
+                      title="Generate multi-language CEA-708 captions via the active AI engine"
                     >
                       {isGeneratingSubtitles ? (
                         <>
@@ -1650,7 +1650,7 @@ export default function AssetManager({
                 <h3 className="font-display text-sm font-semibold text-white">FAST Scheduling Lineup</h3>
               </div>
               <p className="text-xs text-slate-400 mb-4 leading-relaxed">
-                Configure how your TV channel lineup is sequenced. Opt for Gemini automated scheduling or customize every timing block.
+                Configure how your TV channel lineup is sequenced. Opt for AI automated scheduling or customize every timing block.
               </p>
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -1669,7 +1669,7 @@ export default function AssetManager({
                     <Sparkles className="h-3.5 w-3.5 text-sky-400 animate-pulse" />
                     <span className="text-[11px] font-bold tracking-wide">Auto AI</span>
                   </div>
-                  <span className="text-[9px] text-slate-400 leading-normal">Gemini auto-schedules playout and ad breaks.</span>
+                  <span className="text-[9px] text-slate-400 leading-normal">The AI engine auto-schedules playout and ad breaks.</span>
                 </button>
                 <button
                   type="button"
