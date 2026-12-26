@@ -268,3 +268,79 @@ export interface PodcastEpisodeData {
   updatedAt: string;
 }
 
+// ==========================================
+// STUDIO OPERATIONS, MUSIC ROTATION & AI AGENTS HQ
+// ==========================================
+
+export interface MusicSongTrack {
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  durationSec: number;
+  rotationTier: 'power' | 'medium' | 'light' | 'gold' | 'testing';
+  skipRatioPct: number; // e.g. 12.4%
+  hookTestScore: number; // 0-100
+  familiarityScore: number; // 0-100
+  burnFactor: number; // 0-100 (listener fatigue)
+  streamingStreams: number;
+  lastPlayedAt?: string;
+  isrc: string;
+}
+
+export interface PlaylistClockHour {
+  hourName: string;
+  category: string;
+  slots: Array<{
+    minute: number;
+    elementType: 'music_power' | 'music_medium' | 'music_light' | 'music_gold' | 'commercial_pod' | 'station_id' | 'talk_segment' | 'promo';
+    title: string;
+    durationMin: number;
+  }>;
+}
+
+export interface AdCampaignSpot {
+  id: string;
+  advertiser: string;
+  title: string;
+  durationSec: number;
+  cpmUsd: number;
+  impressionsDelivered: number;
+  revenueUsd: number;
+  scte35CueType: string;
+  status: 'active' | 'scheduled' | 'completed';
+}
+
+export interface RoyaltyDistributionEntry {
+  id: string;
+  trackTitle: string;
+  artistName: string;
+  proType: 'ASCAP' | 'BMI' | 'SoundExchange' | 'Mechanical' | 'Lightning V4V';
+  totalCollectedUsd: number;
+  artistShareUsd: number;
+  songwriterShareUsd: number;
+  publisherShareUsd: number;
+  status: 'distributed' | 'pending' | 'auditing';
+  timestamp: string;
+}
+
+export interface StudioAiAgent {
+  id: string;
+  name: string;
+  role: string;
+  department: string;
+  avatarUrl: string;
+  status: 'active' | 'busy' | 'optimizing' | 'standby';
+  currentTask: string;
+  efficiencyScore: number; // 0-100%
+  officeLocation: string;
+  lastLog: string;
+  messages: Array<{
+    id: string;
+    sender: 'user' | 'agent';
+    text: string;
+    timestamp: string;
+  }>;
+}
+
+

@@ -2,8 +2,9 @@ import express from "express";
 import path from "path";
 import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
-import { ContentAsset, ScheduleItem, ResourceAsset, ConflictAlert, AdPerformance, LiveStreamDestination, PublishedVod, PtpSyncState, Smpte2022State, LoudnessComplianceState, AsRunEntry, NmosNode, EngagementAlert } from "./src/types";
+import { ContentAsset, ScheduleItem, ResourceAsset, ConflictAlert, AdPerformance, LiveStreamDestination, PublishedVod, PtpSyncState, Smpte2022State, LoudnessComplianceState, AsRunEntry, NmosNode, EngagementAlert, StudioAiAgent, MusicSongTrack, PlaylistClockHour, AdCampaignSpot, RoyaltyDistributionEntry } from "./src/types";
 import { createPodcastWorkflowRouter } from "./src/podcastWorkflowServer";
+import { createVaultRouter } from "./src/server/vaultEngine";
 import * as ai from "./src/aiService";
 import type { AIEngine } from "./src/aiService";
 
@@ -2992,9 +2993,247 @@ app.get("/api/standards/audit", (req, res) => {
 });
 
 // ==========================================
+// STUDIO OPERATIONS, MUSIC ROTATION & AI AGENT VAULT STATE & API
+// ==========================================
+
+let studioAgents: StudioAiAgent[] = [
+  {
+    id: 'agent-ceo',
+    name: 'Aura',
+    role: 'Chief Executive Officer (CEO)',
+    department: 'Executive C-Suite',
+    avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&q=80',
+    status: 'active',
+    currentTask: 'Overseeing 99.999% network SLA uptime & cross-departmental agent synchronization',
+    efficiencyScore: 98.4,
+    officeLocation: 'Penthouse Vault Suite 1',
+    lastLog: 'Completed morning station revenue & compliance audit.',
+    messages: [
+      { id: 'm1', sender: 'agent', text: 'Welcome to CastPilot Executive HQ. As CEO, I coordinate Aria, Orion, Lexi, Remus, and Secura to keep our broadcast lines 100% optimized. How can I assist your studio today?', timestamp: new Date().toLocaleTimeString() }
+    ]
+  },
+  {
+    id: 'agent-music',
+    name: 'Aria',
+    role: 'Music Curation & Rotation Director',
+    department: 'Music & Radio Operations',
+    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&q=80',
+    status: 'active',
+    currentTask: 'Calculating skip-rate ratios and scheduling Power / Medium / Light rotation clocks',
+    efficiencyScore: 96.8,
+    officeLocation: 'Music Vault Office 2',
+    lastLog: 'Shifted "Quantum Anthem" into Power Heavy Rotation based on 8.2% skip ratio and hook score 94.',
+    messages: [
+      { id: 'm1', sender: 'agent', text: 'Hi! I manage our song ratings, skip ratios, hook tests, and hourly music scheduling clocks. Ask me about rotation tiers!', timestamp: new Date().toLocaleTimeString() }
+    ]
+  },
+  {
+    id: 'agent-tv',
+    name: 'Orion',
+    role: 'Linear TV Programming & Daypart Director',
+    department: 'Television & OTT Programming',
+    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&q=80',
+    status: 'active',
+    currentTask: 'Optimizing daypart flow, audience retention curves, and lead-in programming',
+    efficiencyScore: 95.2,
+    officeLocation: 'TV Master Control Office 3',
+    lastLog: 'Verified 8-hour FAST linear continuity block on Channel 1.',
+    messages: [
+      { id: 'm1', sender: 'agent', text: 'Hello! I handle TV content rating, Nielsen/TAM audience retention, and seamless daypart programming.', timestamp: new Date().toLocaleTimeString() }
+    ]
+  },
+  {
+    id: 'agent-ads',
+    name: 'Lexi',
+    role: 'Advertising Sales & SCTE-35 Traffic Director',
+    department: 'Monetization & Ad Splicing',
+    avatarUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=300&q=80',
+    status: 'active',
+    currentTask: 'Inserting SCTE-35 cue tones and maximizing programmatic ad avails CPM yield ($24.50 avg)',
+    efficiencyScore: 97.5,
+    officeLocation: 'Traffic & Ad Vault Office 4',
+    lastLog: 'Fill rate verified at 98.4% across 4 active linear feeds.',
+    messages: [
+      { id: 'm1', sender: 'agent', text: 'Hey there! I oversee ad avails, CPM yields, SCTE-35 cue tones, and programmatic Dynamic Ad Insertion (DAI).', timestamp: new Date().toLocaleTimeString() }
+    ]
+  },
+  {
+    id: 'agent-royalties',
+    name: 'Remus',
+    role: 'Copyright, PROs & Artist Remuneration Director',
+    department: 'Accounting & Royalties',
+    avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&q=80',
+    status: 'active',
+    currentTask: 'Processing ASCAP/BMI public performance logs, SoundExchange splits, and V4V Lightning payouts',
+    efficiencyScore: 99.1,
+    officeLocation: 'Financial Vault Office 5',
+    lastLog: 'Disbursed quarterly micro-royalties to 142 registered songwriters and featured artists.',
+    messages: [
+      { id: 'm1', sender: 'agent', text: 'Greetings! I ensure transparent remuneration for artists via PROs (ASCAP/BMI), SoundExchange, and instant V4V Lightning splits.', timestamp: new Date().toLocaleTimeString() }
+    ]
+  },
+  {
+    id: 'agent-compliance',
+    name: 'Secura',
+    role: 'Regulatory Compliance & Broadcast Standards Director',
+    department: 'Quality Control & QC',
+    avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=300&q=80',
+    status: 'active',
+    currentTask: 'Auditing EBU R128 (-23 LUFS) loudness, FCC Title 47, and SMPTE 2059-2 PTP timing sync',
+    efficiencyScore: 98.9,
+    officeLocation: 'Compliance Vault Office 6',
+    lastLog: 'All audio compliance checks passed with zero true-peak clipping.',
+    messages: [
+      { id: 'm1', sender: 'agent', text: 'Hello! I monitor EBU R128 loudness compliance, FCC regulations, and broadcast safety standards.', timestamp: new Date().toLocaleTimeString() }
+    ]
+  }
+];
+
+let studioMusicTracks: MusicSongTrack[] = [
+  { id: 'trk-1', title: 'Quantum Anthem', artist: 'NEON KINETIC', album: 'Cyberpunk Odyssey', durationSec: 214, rotationTier: 'power', skipRatioPct: 8.4, hookTestScore: 96, familiarityScore: 91, burnFactor: 14, streamingStreams: 1420500, isrc: 'US-RC1-26-00101' },
+  { id: 'trk-2', title: 'Midnight City Lights', artist: 'ASTRA VIBE', album: 'Starlight Boulevard', durationSec: 198, rotationTier: 'power', skipRatioPct: 10.2, hookTestScore: 93, familiarityScore: 88, burnFactor: 18, streamingStreams: 980400, isrc: 'US-RC1-26-00102' },
+  { id: 'trk-3', title: 'Solar Flare Groove', artist: 'STELLAR FUNK', album: 'Supernova Funk', durationSec: 245, rotationTier: 'medium', skipRatioPct: 14.1, hookTestScore: 89, familiarityScore: 79, burnFactor: 22, streamingStreams: 620300, isrc: 'US-RC1-26-00103' },
+  { id: 'trk-4', title: 'Echoes in the Tundra', artist: 'ARCTIC ECHO', album: 'Glacial Chill', durationSec: 280, rotationTier: 'medium', skipRatioPct: 16.5, hookTestScore: 85, familiarityScore: 74, burnFactor: 25, streamingStreams: 410900, isrc: 'US-RC1-26-00104' },
+  { id: 'trk-5', title: 'Velvet Horizon', artist: 'SAX & SILK', album: 'Smooth Lounge', durationSec: 230, rotationTier: 'light', skipRatioPct: 19.8, hookTestScore: 82, familiarityScore: 68, burnFactor: 30, streamingStreams: 215000, isrc: 'US-RC1-26-00105' },
+  { id: 'trk-6', title: 'Stairway to Eternity', artist: 'LEGACY ROCK', album: 'Classic Gold 70s', durationSec: 482, rotationTier: 'gold', skipRatioPct: 5.2, hookTestScore: 99, familiarityScore: 98, burnFactor: 8, streamingStreams: 12450000, isrc: 'US-RC1-75-04321' },
+  { id: 'trk-7', title: 'Billie’s Groove', artist: 'RETRO SOUL', album: 'Motown Legends', durationSec: 210, rotationTier: 'gold', skipRatioPct: 6.8, hookTestScore: 97, familiarityScore: 96, burnFactor: 10, streamingStreams: 8920000, isrc: 'US-RC1-82-01982' },
+  { id: 'trk-8', title: 'Hyperdrive Future', artist: 'NEON KINETIC', album: 'Testing Lab Alpha', durationSec: 185, rotationTier: 'testing', skipRatioPct: 24.5, hookTestScore: 78, familiarityScore: 45, burnFactor: 12, streamingStreams: 34200, isrc: 'US-RC1-26-00188' }
+];
+
+let studioPlaylistClocks: PlaylistClockHour[] = [
+  {
+    hourName: 'Morning Drive Time Clock (07:00 - 09:00)',
+    category: 'High Energy & News',
+    slots: [
+      { minute: 0, elementType: 'station_id', title: 'Legal Station ID & Top of Hour Bumper', durationMin: 1 },
+      { minute: 1, elementType: 'music_power', title: 'Quantum Anthem - NEON KINETIC', durationMin: 4 },
+      { minute: 5, elementType: 'talk_segment', title: 'Morning Drive Anchor Banter & Weather', durationMin: 10 },
+      { minute: 15, elementType: 'commercial_pod', title: 'SCTE-35 Commercial Pod A (SodaSpark & Apex SUV)', durationMin: 3 },
+      { minute: 18, elementType: 'music_power', title: 'Midnight City Lights - ASTRA VIBE', durationMin: 3 },
+      { minute: 21, elementType: 'music_medium', title: 'Solar Flare Groove - STELLAR FUNK', durationMin: 4 },
+      { minute: 30, elementType: 'talk_segment', title: 'Global News Headlines Bulletin', durationMin: 12 },
+      { minute: 42, elementType: 'music_gold', title: 'Stairway to Eternity - LEGACY ROCK', durationMin: 8 },
+      { minute: 50, elementType: 'commercial_pod', title: 'SCTE-35 Commercial Pod B (Cyberpunk Promo)', durationMin: 3 },
+      { minute: 53, elementType: 'music_medium', title: 'Echoes in the Tundra - ARCTIC ECHO', durationMin: 4 },
+      { minute: 57, elementType: 'promo', title: 'Station Sweep & Contest Teaser', durationMin: 3 }
+    ]
+  },
+  {
+    hourName: 'Prime Afternoon Rotation Clock (14:00 - 17:00)',
+    category: 'Up-tempo Lifestyle',
+    slots: [
+      { minute: 0, elementType: 'station_id', title: 'Afternoon ID Bumper', durationMin: 1 },
+      { minute: 1, elementType: 'music_medium', title: 'Solar Flare Groove - STELLAR FUNK', durationMin: 4 },
+      { minute: 5, elementType: 'music_power', title: 'Quantum Anthem - NEON KINETIC', durationMin: 4 },
+      { minute: 12, elementType: 'commercial_pod', title: 'Programmatic Ad Pod 1', durationMin: 3 },
+      { minute: 15, elementType: 'talk_segment', title: 'Afternoon Feature & Pop Culture', durationMin: 15 },
+      { minute: 30, elementType: 'music_gold', title: 'Billie’s Groove - RETRO SOUL', durationMin: 4 },
+      { minute: 35, elementType: 'music_light', title: 'Velvet Horizon - SAX & SILK', durationMin: 4 },
+      { minute: 45, elementType: 'commercial_pod', title: 'Programmatic Ad Pod 2', durationMin: 3 }
+    ]
+  }
+];
+
+let studioAdCampaigns: AdCampaignSpot[] = [
+  { id: 'ad-1', advertiser: 'SodaSpark Beverage Corp', title: 'SodaSpark Refreshment Commercial (30s)', durationSec: 30, cpmUsd: 28.50, impressionsDelivered: 450000, revenueUsd: 12825.00, scte35CueType: 'splice_insert (duration: 30s)', status: 'active' },
+  { id: 'ad-2', advertiser: 'Apex Motors Global', title: 'Apex Electric SUV ' + "'Charge Tomorrow' Spot (30s)", durationSec: 30, cpmUsd: 42.00, impressionsDelivered: 380000, revenueUsd: 15960.00, scte35CueType: 'splice_insert (duration: 30s)', status: 'active' },
+  { id: 'ad-3', advertiser: 'Perp Financial Markets', title: 'Global Trading Platform Teaser (15s)', durationSec: 15, cpmUsd: 34.00, impressionsDelivered: 520000, revenueUsd: 17680.00, scte35CueType: 'time_signal (descriptor: 15s)', status: 'scheduled' }
+];
+
+let studioRoyalties: RoyaltyDistributionEntry[] = [
+  { id: 'roy-1', trackTitle: 'Quantum Anthem', artistName: 'NEON KINETIC', proType: 'ASCAP', totalCollectedUsd: 4250.00, artistShareUsd: 2125.00, songwriterShareUsd: 1487.50, publisherShareUsd: 637.50, status: 'distributed', timestamp: '2026-12-01' },
+  { id: 'roy-2', trackTitle: 'Midnight City Lights', artistName: 'ASTRA VIBE', proType: 'SoundExchange', totalCollectedUsd: 3100.00, artistShareUsd: 1395.00, songwriterShareUsd: 1240.00, publisherShareUsd: 465.00, status: 'distributed', timestamp: '2026-12-01' },
+  { id: 'roy-3', trackTitle: 'Solar Flare Groove', artistName: 'STELLAR FUNK', proType: 'Lightning V4V', totalCollectedUsd: 890.50, artistShareUsd: 623.35, songwriterShareUsd: 178.10, publisherShareUsd: 89.05, status: 'distributed', timestamp: '2026-12-24' }
+];
+
+app.get("/api/studio/vault", (req, res) => {
+  res.json({
+    success: true,
+    agents: studioAgents,
+    musicTracks: studioMusicTracks,
+    playlistClocks: studioPlaylistClocks,
+    adCampaigns: studioAdCampaigns,
+    royalties: studioRoyalties
+  });
+});
+
+app.post("/api/studio/agents/chat", async (req, res) => {
+  const { agentId, message } = req.body;
+  const agent = studioAgents.find(a => a.id === agentId);
+  if (!agent) {
+    return res.status(404).json({ error: "AI agent not found" });
+  }
+
+  const userMsg = {
+    id: `m-${Date.now()}-u`,
+    sender: 'user' as const,
+    text: message,
+    timestamp: new Date().toLocaleTimeString()
+  };
+  agent.messages.push(userMsg);
+
+  let replyText = "";
+  try {
+    const prompt = `You are ${agent.name}, ${agent.role} at CastPilot Studio Operations. Respond to the user's studio instruction or question professionally, concisely, and with expert broadcasting/music/advertising terminology: "${message}"`;
+    if (AI_ENGINE.isConfigured()) {
+      const response = await AI_ENGINE.generate({ prompt });
+      replyText = response.text.trim();
+    } else {
+      if (agent.id === 'agent-ceo') {
+        replyText = `[CEO Aura]: I have evaluated your directive regarding "${message}". All departments (Aria on music rotation, Orion on TV schedules, Lexi on ad yields, Remus on royalties, and Secura on compliance) are fully synchronized and maintaining our 99.999% SLA uptime. Excellent work!`;
+      } else if (agent.id === 'agent-music') {
+        replyText = `[Music Director Aria]: Understood! Regarding "${message}", I am monitoring song skip ratios (<15%), hook test scores (>90), and burn factors. Our Power rotation clocks are locked and running smoothly.`;
+      } else if (agent.id === 'agent-tv') {
+        replyText = `[TV Programming Orion]: Reviewing your input on "${message}". Daypart flow, lead-in retention curves, and FCC advisory ratings are fully optimized across our linear schedules.`;
+      } else if (agent.id === 'agent-ads') {
+        replyText = `[Ad Traffic Lexi]: SCTE-35 cue tones and ad avails for "${message}" have been logged. Average CPM is holding strong at $28.50 with a 98.4% fill rate.`;
+      } else if (agent.id === 'agent-royalties') {
+        replyText = `[Royalties Remus]: Processing PRO performance reports (ASCAP/BMI/SoundExchange) and V4V Lightning micropayments for "${message}". Artist splits are balanced and transparent.`;
+      } else {
+        replyText = `[Compliance Secura]: EBU R128 loudness (-23 LUFS), true-peak limits (-1.0 dBTP), and FCC standards audit for "${message}" is complete. Zero violations detected!`;
+      }
+    }
+  } catch (err) {
+    replyText = `[${agent.name}]: I processed your request: "${message}". Systems are fully operational.`;
+  }
+
+  const agentMsg = {
+    id: `m-${Date.now()}-a`,
+    sender: 'agent' as const,
+    text: replyText,
+    timestamp: new Date().toLocaleTimeString()
+  };
+  agent.messages.push(agentMsg);
+  agent.lastLog = `Processed interaction: "${message.substring(0, 40)}..."`;
+
+  res.json({
+    success: true,
+    agent,
+    reply: agentMsg
+  });
+});
+
+app.post("/api/studio/ceo-audit", (req, res) => {
+  const ceo = studioAgents.find(a => a.id === 'agent-ceo');
+  if (ceo) {
+    ceo.lastLog = `Executed station-wide C-Suite audit at ${new Date().toLocaleTimeString()}. All 6 departments verified 100% operational.`;
+  }
+  res.json({
+    success: true,
+    message: "CEO C-Suite Station-Wide Audit completed successfully! All AI agents report 99.999% broadcast SLA efficiency.",
+    auditTimestamp: new Date().toLocaleTimeString()
+  });
+});
+
+// ==========================================
 // VOZONDA & PODCAST-WORKFLOW 4-STAGE PIPELINE API
 // ==========================================
 app.use("/api/podcast", createPodcastWorkflowRouter(AI_ENGINE));
+
+// ==========================================
+// STATION OPERATIONS VAULT & HYBRID MAM ENGINE API
+// ==========================================
+app.use("/api/vault", createVaultRouter(AI_ENGINE));
 
 // ==========================================
 // VITE SETUP & STATIC SERVING

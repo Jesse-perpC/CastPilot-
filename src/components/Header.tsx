@@ -477,6 +477,7 @@ export default function Header({
             { id: 'scheduler', label: t('navScheduler') },
             { id: 'playout', label: t('navPlayout') },
             { id: 'standards', label: t('navStandards') },
+            { id: 'audit', label: '⚡ Ultimate Audit' },
             { id: 'mam', label: t('navMam') },
             { id: 'prompter', label: t('navPrompter') },
             { id: 'podcast', label: t('navPodcast') },

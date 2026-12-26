@@ -14,7 +14,8 @@ import {
   ArrowRight,
   ShieldCheck,
   CheckCircle2,
-  Trash2
+  Trash2,
+  Building2
 } from 'lucide-react';
 import Header from './components/Header';
 import PlayoutController from './components/PlayoutController';
@@ -39,6 +40,8 @@ import StudioHotkeysModal from './components/StudioHotkeysModal';
 import ChannelPresetsModal from './components/ChannelPresetsModal';
 import InteractiveBroadcastTour from './components/InteractiveBroadcastTour';
 import AiEngineSettings from './components/AiEngineSettings';
+import StudioAgentVaultHQ from './components/StudioAgentVaultHQ';
+import UltimateBroadcastAudit from './components/UltimateBroadcastAudit';
 import { ScheduleItem, ContentAsset, ResourceAsset, ConflictAlert, AdPerformance } from './types';
 import { useLanguage } from './i18n';
 import { useTheme } from './ThemeContext';
@@ -95,6 +98,7 @@ export default function App() {
       return false;
     }
   });
+  const [showStudioVaultHQ, setShowStudioVaultHQ] = useState<boolean>(false);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerToast = (message: string, type: 'success' | 'info' | 'error' = 'info') => {
@@ -699,6 +703,15 @@ export default function App() {
 
                     <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
                       <button
+                        onClick={() => setShowStudioVaultHQ(true)}
+                        className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-2 transition shadow-lg shadow-purple-600/30 cursor-pointer"
+                        title="Open Studio Operations & AI Agent Vault C-Suite HQ"
+                        id="dashboard-studio-vault-btn"
+                      >
+                        <Building2 className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                        <span>🏛️ Studio AI Vault HQ</span>
+                      </button>
+                      <button
                         onClick={() => setIsPresetsOpen(true)}
                         className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-2 transition shadow-lg shadow-amber-500/20 cursor-pointer"
                         title="Load 1-click broadcast channel archetypes"
@@ -1004,6 +1017,11 @@ export default function App() {
               <BroadcastStandardsSuite addToast={triggerToast} />
             )}
 
+            {/* Ultimate Compliance Audit & Automated Remediation Tab */}
+            {activeTab === 'audit' && (
+              <UltimateBroadcastAudit addToast={triggerToast} />
+            )}
+
             {/* Media Library (MAM) Tab */}
             {activeTab === 'mam' && (
               <AssetManager
@@ -1214,6 +1232,11 @@ export default function App() {
         setActiveTab={setActiveTab}
         onTriggerTestLive={handleTriggerTestLive}
       />
+
+      {/* Studio Operations & AI Agent Vault HQ */}
+      {showStudioVaultHQ && (
+        <StudioAgentVaultHQ onClose={() => setShowStudioVaultHQ(false)} />
+      )}
     </div>
   );
 }
