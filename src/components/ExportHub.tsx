@@ -174,13 +174,13 @@ export default function ExportHub({ channelName, addToast }: ExportHubProps) {
     "capacitor:sync": "cap sync android"
   },
   "devDependencies": {
-    "electron": "^30.0.0",
-    "electron-builder": "^24.13.0"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
   },
   "dependencies": {
-    "@capacitor/core": "^6.0.0",
-    "@capacitor/cli": "^6.0.0",
-    "@capacitor/android": "^6.0.0"
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/android": "^9.2.1"
   }
 }`;
 
